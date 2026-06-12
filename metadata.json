@@ -1,0 +1,6 @@
+{
+  "name": "Student Information and Result Management System",
+  "description": "A comprehensive system for managing student records, classes, subjects, attendance, continuous assessment, exams, automatic grading, and report card generation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
