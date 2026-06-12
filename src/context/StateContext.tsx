@@ -97,6 +97,7 @@ interface StateContextType {
   // Utility Calculations
   calculateGradesAndPositions: (classId: string, subjectId: string, term: Score['term'], session: string) => void;
   recalculateClassSummaries: (classId: string, term: Score['term'], session: string) => void;
+  seedDemoData: () => boolean;
 }
 
 const StateContext = createContext<StateContextType | undefined>(undefined);
@@ -548,6 +549,280 @@ export const StateProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }));
   };
 
+  const seedDemoData = () => {
+    // 1. Create 6 distinct Classes JSS1 to SS3
+    const demoClasses: Class[] = [
+      { id: 'demo-cls-jss1', class_name: 'JSS 1 Gold', class_teacher_id: 'demo-tch-01' },
+      { id: 'demo-cls-jss2', class_name: 'JSS 2 Gold', class_teacher_id: 'demo-tch-02' },
+      { id: 'demo-cls-jss3', class_name: 'JSS 3 Gold', class_teacher_id: 'demo-tch-03' },
+      { id: 'demo-cls-ss1', class_name: 'SS 1 Gold', class_teacher_id: 'demo-tch-04' },
+      { id: 'demo-cls-ss2', class_name: 'SS 2 Gold', class_teacher_id: 'demo-tch-05' },
+      { id: 'demo-cls-ss3', class_name: 'SS 3 Gold', class_teacher_id: 'demo-tch-06' }
+    ];
+
+    // 2. Sample Names arrays for realistic student roster spawning
+    const firstNamesList = [
+      'Chukwudi', 'Fatima', 'Tobi', 'Amara', 'Yusuf', 'Efe', 'Chioma', 'Kelechi', 'Abubakar', 'Olumide', 
+      'Zainab', 'Funke', 'Uche', 'Aisha', 'Ibrahim', 'Olamide', 'Nkechi', 'Temitope', 'Damilola', 'Sade', 
+      'Chinedu', 'Emeka', 'Amadi', 'Blessing', 'Etim', 'Umar', 'Gideon', 'Somto', 'Grace', 'Joy'
+    ];
+    const surnamesList = [
+      'Johnson', 'Bello', 'Adeyemi', 'Okonkwo', 'Tarfa', 'Alabi', 'Balogun', 'Okafor', 'Nwachukwu', 'Dada', 
+      'Ogundipe', 'Suleiman', 'Eze', 'Okoye', 'Sanusi', 'Adedayo', 'Chukwu', 'Effiong', 'Bassey', 'Obi', 
+      'Nwosu', 'Adebayo', 'Gbadamosi', 'Oyinlola', 'Babangida'
+    ];
+
+    // 3. Create 6 distinct Teachers and corresponding Portal Access login entities
+    const demoTeachers: Teacher[] = [
+      { id: 'demo-tch-01', staff_no: 'HIA/T/101', name: 'Mrs. Ngozi Obi', userId: 'demo-usr-tch1', phone: '+234 803 111 0001', email: 'ngozi.obi@horizonacademy.edu', specialization: 'Mathematics & STEM' },
+      { id: 'demo-tch-02', staff_no: 'HIA/T/102', name: 'Mr. Ademola Adeyemi', userId: 'demo-usr-tch2', phone: '+234 812 222 0002', email: 'ademola.adeyemi@horizonacademy.edu', specialization: 'English & Literature' },
+      { id: 'demo-tch-03', staff_no: 'HIA/T/103', name: 'Dr. Kelechi Okafor', userId: 'demo-usr-tch3', phone: '+234 805 333 0003', email: 'kelechi.o@horizonacademy.edu', specialization: 'Basic Sciences' },
+      { id: 'demo-tch-04', staff_no: 'HIA/T/104', name: 'Mrs. Fatima Sanusi', userId: 'demo-usr-tch4', phone: '+234 809 444 0004', email: 'fatima.s@horizonacademy.edu', specialization: 'Civic & Arts' },
+      { id: 'demo-tch-05', staff_no: 'HIA/T/105', name: 'Mr. Kehinde Alabi', userId: 'demo-usr-tch5', phone: '+234 815 555 0005', email: 'kehinde.a@horizonacademy.edu', specialization: 'Advanced Physics' },
+      { id: 'demo-tch-06', staff_no: 'HIA/T/106', name: 'Mrs. Blessing Effiong', userId: 'demo-usr-tch6', phone: '+234 816 666 0006', email: 'blessing.e@horizonacademy.edu', specialization: 'Chemistry & Biology' }
+    ];
+
+    const demoTeacherUsers: User[] = [
+      { id: 'demo-usr-tch1', username: 'ngozi.obi', password: 'password', role: 'TEACHER', fullName: 'Mrs. Ngozi Obi', schoolId: 'sch-01' },
+      { id: 'demo-usr-tch2', username: 'ademola.adeyemi', password: 'password', role: 'TEACHER', fullName: 'Mr. Ademola Adeyemi', schoolId: 'sch-01' },
+      { id: 'demo-usr-tch3', username: 'kelechi.okafor', password: 'password', role: 'TEACHER', fullName: 'Dr. Kelechi Okafor', schoolId: 'sch-01' },
+      { id: 'demo-usr-tch4', username: 'fatima.sanusi', password: 'password', role: 'TEACHER', fullName: 'Mrs. Fatima Sanusi', schoolId: 'sch-01' },
+      { id: 'demo-usr-tch5', username: 'kehinde.alabi', password: 'password', role: 'TEACHER', fullName: 'Mr. Kehinde Alabi', schoolId: 'sch-01' },
+      { id: 'demo-usr-tch6', username: 'blessing.effiong', password: 'password', role: 'TEACHER', fullName: 'Mrs. Blessing Effiong', schoolId: 'sch-01' }
+    ];
+
+    // 4. Create Subject/Teacher mappings for complete curriculum assignment
+    const juniorSubjects = ['sub-01', 'sub-02', 'sub-05', 'sub-06']; // Math, English, Basic Science, Civic Education
+    const seniorSubjects = ['sub-01', 'sub-02', 'sub-03', 'sub-04']; // Math, English, Physics, Chemistry
+
+    const demoRelationships: ClassSubjectTeacher[] = [];
+    let relIdCounter = 1;
+
+    // Junior mappings
+    ['demo-cls-jss1', 'demo-cls-jss2', 'demo-cls-jss3'].forEach(clsId => {
+      demoRelationships.push({ id: `demo-rel-${relIdCounter++}`, class_id: clsId, subject_id: 'sub-01', teacher_id: 'demo-tch-01' }); // Math
+      demoRelationships.push({ id: `demo-rel-${relIdCounter++}`, class_id: clsId, subject_id: 'sub-02', teacher_id: 'demo-tch-02' }); // English
+      demoRelationships.push({ id: `demo-rel-${relIdCounter++}`, class_id: clsId, subject_id: 'sub-05', teacher_id: 'demo-tch-03' }); // Basic Science
+      demoRelationships.push({ id: `demo-rel-${relIdCounter++}`, class_id: clsId, subject_id: 'sub-06', teacher_id: 'demo-tch-04' }); // Civic
+    });
+
+    // Senior mappings
+    ['demo-cls-ss1', 'demo-cls-ss2', 'demo-cls-ss3'].forEach(clsId => {
+      demoRelationships.push({ id: `demo-rel-${relIdCounter++}`, class_id: clsId, subject_id: 'sub-01', teacher_id: 'demo-tch-01' }); // Math
+      demoRelationships.push({ id: `demo-rel-${relIdCounter++}`, class_id: clsId, subject_id: 'sub-02', teacher_id: 'demo-tch-02' }); // English
+      demoRelationships.push({ id: `demo-rel-${relIdCounter++}`, class_id: clsId, subject_id: 'sub-03', teacher_id: 'demo-tch-05' }); // Physics
+      demoRelationships.push({ id: `demo-rel-${relIdCounter++}`, class_id: clsId, subject_id: 'sub-04', teacher_id: 'demo-tch-06' }); // Chemistry
+    });
+
+    // 5. Build exactly 50 student records per class and generate all First, Second, and Third term score sheets
+    const demoStudents: Student[] = [];
+    const demoStudentUsers: User[] = [];
+    const demoScores: Score[] = [];
+    const demoSummaries: TermResultSummary[] = [];
+
+    const genders: ('Male' | 'Female')[] = ['Male', 'Female'];
+    const terms: ('First Term' | 'Second Term' | 'Third Term')[] = ['First Term', 'Second Term', 'Third Term'];
+
+    demoClasses.forEach((cls, classIndex) => {
+      const isJunior = cls.id.includes('jss');
+      const subjectsInvolved = isJunior ? juniorSubjects : seniorSubjects;
+
+      // Track all student averages of this class for terms, so we can calculate exact positions
+      const studentsInThisClass: Student[] = [];
+
+      for (let sIndex = 1; sIndex <= 50; sIndex++) {
+        const classStr = cls.id.replace('demo-cls-', '').toUpperCase();
+        const admission_no = `HIA-25-DEMO-${classStr}-${sIndex < 10 ? '0' + sIndex : sIndex}`;
+        const current_session = '2025/2026';
+
+        // Select name from dictionaries with shift to maximize randomness
+        const nameIdx = (classIndex * 50 + sIndex - 1) % firstNamesList.length;
+        const surnameIdx = ((classIndex * 50 + sIndex - 1) * 7) % surnamesList.length;
+
+        const first_name = firstNamesList[nameIdx];
+        const surname = surnamesList[surnameIdx];
+        const studentId = `demo-std-${cls.id.replace('demo-cls-', '')}-${sIndex}`;
+
+        const gender = genders[sIndex % 2];
+        const main_parent = gender === 'Male' ? `Mr. Festus ${surname}` : `Alhaji Ibrahim ${surname}`;
+
+        const newStudent: Student = {
+          id: studentId,
+          admission_no,
+          surname,
+          first_name,
+          middle_name: 'Anene',
+          gender,
+          dob: '2013-05-14',
+          state_of_origin: 'Lagos',
+          nationality: 'Nigerian',
+          religion: 'Christianity',
+          blood_group: 'O+',
+          home_address: `${sIndex * 3} Admiralty Way, Lekki, Lagos`,
+          parent_name: main_parent,
+          parent_phone: `+234 803 999 ${8000 + sIndex}`,
+          parent_email: `${first_name.toLowerCase()}.${surname.toLowerCase()}@parent.com`,
+          admission_date: '2025-09-01',
+          class_id: cls.id,
+          current_session,
+          status: 'Active',
+          passport_url: gender === 'Male' 
+            ? 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&q=80&w=150&h=150'
+            : 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150&h=150'
+        };
+
+        demoStudents.push(newStudent);
+        studentsInThisClass.push(newStudent);
+
+        // Student active credentials mapping
+        demoStudentUsers.push({
+          id: `demo-usr-std-${cls.id.replace('demo-cls-', '')}-${sIndex}`,
+          username: admission_no.toLowerCase(),
+          password: 'password',
+          role: 'STUDENT',
+          fullName: `${first_name} ${surname}`,
+          schoolId: 'sch-01'
+        });
+      }
+
+      // Compute scores and results averages for First, Second, and Third term!
+      terms.forEach(term => {
+        const termStudentAverages: { student_id: string; total: number; average: number }[] = [];
+
+        studentsInThisClass.forEach(student => {
+          let studentTotal = 0;
+
+          subjectsInvolved.forEach(subjectId => {
+            // Determine deterministic but organic-looking student performances
+            const sIndex = parseInt(student.id.substring(student.id.lastIndexOf('-') + 1));
+            const baseFactor = 1.0 - (sIndex / 60.0); // ranges from ~1.0 down to ~0.15
+
+            // Generate score metrics under the standard assessment boundaries
+            const ca1 = Math.round(5 + (baseFactor * 4.5) + (Math.sin(sIndex + subjectId.charCodeAt(4)) * 1.2));
+            const ca1Clamped = Math.min(10, Math.max(4, ca1));
+
+            const ca2 = Math.round(5 + (baseFactor * 4.5) + (Math.cos(sIndex + subjectId.charCodeAt(4)) * 1.2));
+            const ca2Clamped = Math.min(10, Math.max(4, ca2));
+
+            const assignment = Math.round(6 + (baseFactor * 3.5));
+            const assignmentClamped = Math.min(10, Math.max(4, assignment));
+
+            const project = Math.round(7 + (baseFactor * 2.5));
+            const projectClamped = Math.min(10, Math.max(4, project));
+
+            const examBase = 32 + (baseFactor * 26.0) + (Math.sin(sIndex * 1.9) * 3.5);
+            const examClamped = Math.min(60, Math.max(20, Math.round(examBase)));
+
+            const total_score = ca1Clamped + ca2Clamped + assignmentClamped + projectClamped + examClamped;
+            const { grade, remark } = getGradeAndRemark(total_score);
+
+            const scoreRecord: Score = {
+              id: `demo-scr-${cls.id.replace('demo-cls-', '')}-${term.replace(' ', '')}-${subjectId.replace('sub-', '')}-${student.id.replace('demo-std-', '')}`,
+              student_id: student.id,
+              subject_id: subjectId,
+              term,
+              session: '2025/2026',
+              ca1: ca1Clamped,
+              ca2: ca2Clamped,
+              assignment: assignmentClamped,
+              project: projectClamped,
+              exam_score: examClamped,
+              total_score,
+              grade,
+              remark,
+              isSubmitted: true,
+              isApproved: true
+            };
+
+            demoScores.push(scoreRecord);
+            studentTotal += total_score;
+          });
+
+          const average = Number((studentTotal / subjectsInvolved.length).toFixed(2));
+          termStudentAverages.push({
+            student_id: student.id,
+            total: studentTotal,
+            average
+          });
+        });
+
+        // Compute exact numeric positions/ranks inside this 50-student class
+        const sortedAverages = [...termStudentAverages].sort((a, b) => b.average - a.average);
+
+        termStudentAverages.forEach(sa => {
+          const rank = sortedAverages.findIndex(item => item.student_id === sa.student_id) + 1;
+          const { grade } = getGradeAndRemark(sa.average);
+
+          const teacher_comment = sa.average >= 75 ? 'Outstanding analytical capabilities. Maintains commendable leadership inside classrooms.'
+            : sa.average >= 60 ? 'Splendid work. Keeps proper notes and exhibits exceptional homework habits.'
+            : sa.average >= 48 ? 'Good potential. Needs minor attention on exam timing.'
+            : 'Pass grade. Significant tutoring needed next academic term.';
+
+          const principal_comment = sa.average >= 75 ? 'A brilliant term result. Keep the banner flying high.'
+            : sa.average >= 60 ? 'Satisfactory results. Strive to stay top next term.'
+            : sa.average >= 48 ? 'Keep making efforts. Consistency is key to mastery.'
+            : 'An average academic output. Parent-teacher session is advised.';
+
+          const summaryRecord: TermResultSummary = {
+            id: `demo-sum-${cls.id.replace('demo-cls-', '')}-${term.replace(' ', '')}-${sa.student_id.replace('demo-std-', '')}`,
+            student_id: sa.student_id,
+            term,
+            session: '2025/2026',
+            total_score: sa.total,
+            average_score: sa.average,
+            grade,
+            position: rank,
+            total_students: 50,
+            teacher_comment,
+            principal_comment,
+            resumption_date: '2026-09-14',
+            isApproved: true
+          };
+
+          demoSummaries.push(summaryRecord);
+        });
+      });
+    });
+
+    // 6. Bulk state injection
+    setClasses(prev => {
+      const filtered = prev.filter(c => !c.id.startsWith('demo-cls-'));
+      return [...filtered, ...demoClasses];
+    });
+
+    setTeachers(prev => {
+      const filtered = prev.filter(t => !t.id.startsWith('demo-tch-'));
+      return [...filtered, ...demoTeachers];
+    });
+
+    setUsers(prev => {
+      const filtered = prev.filter(u => !u.id.startsWith('demo-usr-'));
+      return [...filtered, ...demoTeacherUsers, ...demoStudentUsers];
+    });
+
+    setClassSubjectTeachers(prev => {
+      const filtered = prev.filter(r => !r.id.startsWith('demo-rel-'));
+      return [...filtered, ...demoRelationships];
+    });
+
+    setStudents(prev => {
+      const filtered = prev.filter(s => !s.id.startsWith('demo-std-'));
+      return [...filtered, ...demoStudents];
+    });
+
+    setScores(prev => {
+      const filtered = prev.filter(s => !s.id.startsWith('demo-scr-'));
+      return [...filtered, ...demoScores];
+    });
+
+    setResults(prev => {
+      const filtered = prev.filter(r => !r.id.startsWith('demo-sum-'));
+      return [...filtered, ...demoSummaries];
+    });
+
+    return true;
+  };
+
   const updateWebsiteContent = (updated: WebsiteContent) => {
     setWebsiteContent(updated);
   };
@@ -599,7 +874,8 @@ export const StateProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       approveScores,
       promoteStudents,
       calculateGradesAndPositions,
-      recalculateClassSummaries
+      recalculateClassSummaries,
+      seedDemoData
     }}>
       {children}
     </StateContext.Provider>

@@ -67,7 +67,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout }) => {
     users,
     addUser,
     updateUser,
-    deleteUser
+    deleteUser,
+    seedDemoData
   } = useAppState();
 
   const isSuperAdmin = currentUser?.role === 'SUPER_ADMIN';
@@ -76,6 +77,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout }) => {
   const [activeTab, setActiveTab] = useState<'dashboard' | 'students' | 'teachers' | 'classes-subjects' | 'results-approval' | 'promotion' | 'super-controls' | 'website-edit'>('dashboard');
 
   const [websiteForm, setWebsiteForm] = useState(websiteContent);
+
+  // Sandbox Seeding States
+  const [showSandboxConfirm, setShowSandboxConfirm] = useState(false);
+  const [isSeeding, setIsSeeding] = useState(false);
+  const [seedingSuccess, setSeedingSuccess] = useState(false);
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>, field: 'homeHeroImageUrl' | 'aboutPrincipalImageUrl') => {
     const file = e.target.files?.[0];
@@ -1493,6 +1499,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout }) => {
 
               <div className="space-y-4">
                 <button
+                  onClick={() => setShowSandboxConfirm(true)}
+                  className="w-full py-3.5 bg-indigo-600 hover:bg-slate-900 text-white font-extrabold rounded-lg text-xs tracking-wider uppercase inline-flex items-center justify-center gap-2 shadow-md transition-all border border-indigo-700 hover:border-slate-800"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                  <span>Populate Sandbox Data</span>
+                </button>
+
+                <button
                   onClick={handleBackupTrigger}
                   className="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-lg text-xs tracking-wider uppercase inline-flex items-center justify-center gap-2 shadow-sm transition-colors"
                 >
@@ -2279,6 +2293,121 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout }) => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Custom Sandbox Seeding Modal Overlay */}
+      {showSandboxConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 text-slate-950" id="sandbox-modal-container">
+          {/* Backdrop */}
+          <div 
+            className="absolute inset-0 bg-slate-950/80 backdrop-blur-xs transition-opacity" 
+            onClick={() => { if (!isSeeding) setShowSandboxConfirm(false); }}
+          />
+
+          {/* Modal Card */}
+          <div className="bg-white border border-slate-200 shadow-2xl rounded-3xl p-6 sm:p-8 max-w-md w-full relative z-10 overflow-hidden transform transition-all animate-in fade-in zoom-in-95 duration-200">
+            {/* Background design accents */}
+            <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-100 rounded-full blur-3xl opacity-50 -mr-10 -mt-10 pointer-events-none" />
+            <div className="absolute bottom-0 left-0 w-32 h-32 bg-indigo-100 rounded-full blur-3xl opacity-50 -ml-10 -mb-10 pointer-events-none" />
+
+            {!seedingSuccess ? (
+              <div className="flex flex-col items-center text-center space-y-5 relative z-10">
+                <div className="w-14 h-14 bg-emerald-50 rounded-2xl flex items-center justify-center border border-emerald-100 text-emerald-500 shadow-inner">
+                  <RefreshCw className={`w-7 h-7 text-emerald-500 ${isSeeding ? 'animate-spin' : ''}`} />
+                </div>
+                
+                <div className="space-y-2">
+                  <h4 className="text-xl font-black text-slate-900 tracking-tight">Run Sandbox Generator</h4>
+                  <p className="text-slate-500 text-xs leading-relaxed">
+                    This will automatically populate your database with high-fidelity, comprehensive simulation data:
+                  </p>
+                </div>
+
+                <div className="w-full text-left bg-slate-50 border border-slate-100 rounded-xl p-3.5 space-y-2 text-xxs font-mono text-slate-600 leading-normal">
+                  <div className="flex items-center gap-2">
+                    <span className="text-emerald-500 font-bold">✓</span>
+                    <span><strong>300 Student Profiles</strong> (50 students each for JSS1 to SS3)</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-emerald-500 font-bold">✓</span>
+                    <span><strong>6 Teacher Profiles</strong> with Portal Access enabled</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-emerald-500 font-bold">✓</span>
+                    <span><strong>Full Curriculum Assignments</strong> mappings and subjects</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-emerald-500 font-bold">✓</span>
+                    <span><strong>Precomputed Term Grades</strong> (scores for Terms 1, 2, & 3)</span>
+                  </div>
+                </div>
+
+                <div className="w-full flex items-center gap-3">
+                  <button
+                    type="button"
+                    disabled={isSeeding}
+                    onClick={() => setShowSandboxConfirm(false)}
+                    className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 disabled:opacity-50 text-slate-700 font-bold text-xs rounded-xl uppercase tracking-wider transition-colors cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isSeeding}
+                    onClick={() => {
+                      setIsSeeding(true);
+                      setTimeout(() => {
+                        const success = seedDemoData();
+                        setIsSeeding(false);
+                        if (success) {
+                          setSeedingSuccess(true);
+                        }
+                      }, 1000);
+                    }}
+                    className="flex-1 py-2.5 bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 disabled:opacity-50 text-white font-extrabold text-xs rounded-xl uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-md shadow-emerald-250"
+                  >
+                    {isSeeding ? (
+                      <>
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                        <span>Seeding...</span>
+                      </>
+                    ) : (
+                      <span>Generate</span>
+                    )}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center text-center space-y-5 relative z-10 animate-in fade-in duration-300">
+                <div className="w-14 h-14 bg-emerald-500 rounded-full flex items-center justify-center text-white shadow-lg shadow-emerald-100 animate-bounce">
+                  <span className="text-2xl font-bold">✓</span>
+                </div>
+
+                <div className="space-y-2">
+                  <h4 className="text-xl font-black text-slate-900 tracking-tight">Database Seeded!</h4>
+                  <p className="text-slate-500 text-xs leading-relaxed max-w-xs mx-auto">
+                    The portal database has been successfully seeded with 300 sandbox student credentials and completely precomputed achievements!
+                  </p>
+                </div>
+
+                <div className="w-full bg-emerald-50 border border-emerald-100 rounded-xl p-3 text-emerald-800 text-xxs font-medium leading-relaxed">
+                  Sandbox students, teachers, classes and term outcomes are now fully configured in the local storage memory space.
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSeedingSuccess(false);
+                    setShowSandboxConfirm(false);
+                  }}
+                  className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white font-bold text-xs rounded-xl uppercase tracking-wider transition-colors cursor-pointer"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
