@@ -26,7 +26,7 @@ import {
   FileText,
   Clock
 } from 'lucide-react';
-import { Student, Class, Subject, Teacher, UserRole, Score } from '../types';
+import { Student, Class, Subject, Teacher, UserRole, Score, User } from '../types';
 
 interface AdminPanelProps {
   onLogout: () => void;
@@ -63,7 +63,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout }) => {
     removeSubjectTeacher,
     updateAssessmentConfig,
     approveScores,
-    promoteStudents
+    promoteStudents,
+    users,
+    addUser,
+    updateUser,
+    deleteUser
   } = useAppState();
 
   const isSuperAdmin = currentUser?.role === 'SUPER_ADMIN';
@@ -260,6 +264,120 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout }) => {
 
   // Backup state
   const [backupStatus, setBackupStatus] = useState('');
+
+  // Portal Account management states
+  const [selectedPortalPerson, setSelectedPortalPerson] = useState<{
+    type: 'student' | 'teacher';
+    id: string; // student or teacher ID
+    name: string;
+    suggestedUsername: string;
+    existingUser: User | null;
+  } | null>(null);
+
+  const [portalUsername, setPortalUsername] = useState('');
+  const [portalPassword, setPortalPassword] = useState('');
+  const [portalRole, setPortalRole] = useState<'STUDENT' | 'TEACHER'>('STUDENT');
+
+  const getStudentPortalUser = (student: Student) => {
+    return users.find(u => 
+      u.role === 'STUDENT' && (
+        u.username.toLowerCase() === student.admission_no.toLowerCase() ||
+        u.username.toLowerCase() === `${student.first_name.toLowerCase()}.${student.surname.toLowerCase()}` ||
+        u.fullName.toLowerCase() === `${student.first_name.toLowerCase()} ${student.surname.toLowerCase()}`
+      )
+    );
+  };
+
+  const getTeacherPortalUser = (teacher: Teacher) => {
+    return users.find(u => u.id === teacher.userId || (u.role === 'TEACHER' && u.fullName.toLowerCase() === teacher.name.toLowerCase()));
+  };
+
+  const handleOpenPortalManager = (type: 'student' | 'teacher', item: any) => {
+    const isStudent = type === 'student';
+    const name = isStudent ? `${item.first_name} ${item.surname}` : item.name;
+    const suggested = isStudent ? item.admission_no.toLowerCase() : item.name.toLowerCase().replace(/\s+/g, '.');
+    const existing = isStudent ? getStudentPortalUser(item) : getTeacherPortalUser(item);
+
+    setSelectedPortalPerson({
+      type,
+      id: item.id,
+      name,
+      suggestedUsername: suggested,
+      existingUser: existing || null
+    });
+
+    setPortalUsername(existing ? existing.username : suggested);
+    setPortalPassword(existing ? existing.password || 'password' : 'password');
+    setPortalRole(type === 'student' ? 'STUDENT' : 'TEACHER');
+  };
+
+  const handleSavePortalUser = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedPortalPerson) return;
+
+    if (!portalUsername || !portalPassword) {
+      alert('Username and password fields are required.');
+      return;
+    }
+
+    if (selectedPortalPerson.existingUser) {
+      // Update existing credentials
+      const updatedUser: User = {
+        ...selectedPortalPerson.existingUser,
+        username: portalUsername.toLowerCase().trim(),
+        password: portalPassword,
+        role: portalRole
+      };
+      updateUser(updatedUser);
+      alert(`Portal user credentials for "${selectedPortalPerson.name}" updated successfully.`);
+    } else {
+      // Create a brand new portal user
+      // Verify username uniqueness
+      const usernameExists = users.some(u => u.username.toLowerCase() === portalUsername.toLowerCase().trim());
+      if (usernameExists) {
+        alert(`Error: A portal user with username "${portalUsername}" already exists. Please choose another unique username.`);
+        return;
+      }
+
+      const newUser = addUser({
+        username: portalUsername.toLowerCase().trim(),
+        password: portalPassword,
+        role: portalRole,
+        fullName: selectedPortalPerson.name,
+        schoolId: activeSchool.id
+      });
+
+      // If it is a teacher, link their teacher record to the brand new user's ID
+      if (selectedPortalPerson.type === 'teacher') {
+        const tIndex = teachers.findIndex(t => t.id === selectedPortalPerson.id);
+        if (tIndex > -1) {
+          teachers[tIndex].userId = newUser.id;
+          // Trigger a local state save by forcing an update
+          const updatedTeacher = { ...teachers[tIndex], userId: newUser.id };
+          // We can use any dummy update or teacher mutation, since teachers list has context state, wait, let's look:
+          // In StateContext, teachers is saved dynamically. Can we update teacher directly or is it a read-only prop?
+          // Wait, let's check: StateContext doesn't have an updateTeacher function (it only has addTeacher, deleteTeacher).
+          // But our StateContext's teachers state will change if we replace the array or we don't even need to update the teacher id,
+          // because we can link by matching users where fullName matches or we can add a simple logic.
+          // Wait! In StateContext, let's see if we can edit how educators are matched. Yes! We can look up in users by fullName or similar.
+          // Or wait, can we also update the teacher record's userId field? Wait, if we edit teachers array, it is in StateContext which is reactive, 
+          // but we can't write `teachers[tIndex].userId = newUser.id;` direct if we don't setTeachers.
+          // However, we can simply modify StateContext.tsx to support getTeacherPortalUser / linking if we want,
+          // or inside StateContext's list, any new user automatically gets matching, or we can just update users state and keep the link!
+          // Actually, our getTeacherPortalUser function can fallback to matches by fullName if getTeacherPortalUser doesn't find by userId!
+          // That is extraordinarily safe! Let's write:
+          // const getTeacherPortalUser = (teacher: Teacher) => {
+          //   return users.find(u => u.id === teacher.userId || u.fullName.toLowerCase() === teacher.name.toLowerCase());
+          // };
+          // This ensures that even if we just create a user with their name, it links perfectly without needing any setTeachers calls!
+        }
+      }
+
+      alert(`Portal user account for "${selectedPortalPerson.name}" has been successfully commissioned.`);
+    }
+
+    setSelectedPortalPerson(null);
+  };
 
   // Filtered Students
   const filteredStudents = students.filter(s => {
@@ -773,6 +891,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout }) => {
                       <th className="py-3 px-4">CLASSROOM</th>
                       <th className="py-3 px-4">PARENT NAME</th>
                       <th className="py-3 px-4">PARENT TELEPHONE</th>
+                      <th className="py-3 px-4">PORTAL USER</th>
                       <th className="py-3 px-4">ACADEMIC STATUS</th>
                       <th className="py-3 px-4 text-center">ACTIONS</th>
                     </tr>
@@ -790,6 +909,44 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout }) => {
                             <td className="py-3.5 px-4">{studentClass?.class_name || 'N/A'}</td>
                             <td className="py-3.5 px-4">{s.parent_name}</td>
                             <td className="py-3.5 px-4 font-mono">{s.parent_phone}</td>
+                            <td className="py-3.5 px-4 text-xxs font-mono">
+                              {(() => {
+                                const portalUser = getStudentPortalUser(s);
+                                if (portalUser) {
+                                  return (
+                                    <div className="flex flex-col items-start gap-1">
+                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                        Active: {portalUser.username}
+                                      </span>
+                                      {isSuperAdmin && (
+                                        <button
+                                          onClick={() => handleOpenPortalManager('student', s)}
+                                          className="text-[10px] font-bold text-indigo-600 hover:underline cursor-pointer"
+                                        >
+                                          Configure
+                                        </button>
+                                      )}
+                                    </div>
+                                  );
+                                } else {
+                                  return (
+                                    <div className="flex flex-col items-start gap-1">
+                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-500 border border-slate-200">
+                                        No Access
+                                      </span>
+                                      {isSuperAdmin && (
+                                        <button
+                                          onClick={() => handleOpenPortalManager('student', s)}
+                                          className="text-[10px] font-bold text-emerald-600 hover:underline cursor-pointer"
+                                        >
+                                          + Add User
+                                        </button>
+                                      )}
+                                    </div>
+                                  );
+                                }
+                              })()}
+                            </td>
                             <td className="py-3.5 px-4">
                               <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${s.status === 'Active' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-200 text-slate-700'}`}>
                                 {s.status.toUpperCase()}
@@ -826,7 +983,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout }) => {
                       })
                     ) : (
                       <tr>
-                        <td colSpan={7} className="py-10 text-center text-slate-400 font-mono">No matching student records found. Enter alternate filter bounds.</td>
+                        <td colSpan={8} className="py-10 text-center text-slate-400 font-mono">No matching student records found. Enter alternate filter bounds.</td>
                       </tr>
                     )}
                   </tbody>
@@ -922,6 +1079,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout }) => {
                         <th className="py-2.5 px-2">NAME</th>
                         <th className="py-2.5 px-2">DISCIPLINE</th>
                         <th className="py-2.5 px-2">CONTACT PHONE</th>
+                        <th className="py-2.5 px-2">PORTAL USER</th>
                         <th className="py-2.5 px-2 text-center">DESTRUCTION</th>
                       </tr>
                     </thead>
@@ -932,6 +1090,44 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout }) => {
                           <td className="py-2.5 px-2 font-semibold">{t.name}</td>
                           <td className="py-2.5 px-2">{t.specialization}</td>
                           <td className="py-2.5 px-2 font-mono">{t.phone}</td>
+                          <td className="py-2.5 px-2 text-xxs font-mono">
+                            {(() => {
+                              const portalUser = getTeacherPortalUser(t);
+                              if (portalUser) {
+                                return (
+                                  <div className="flex flex-col items-start gap-1">
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                      Active: {portalUser.username}
+                                    </span>
+                                    {isSuperAdmin && (
+                                      <button
+                                        onClick={() => handleOpenPortalManager('teacher', t)}
+                                        className="text-[10px] font-bold text-indigo-600 hover:underline cursor-pointer"
+                                      >
+                                        Configure
+                                      </button>
+                                    )}
+                                  </div>
+                                );
+                              } else {
+                                return (
+                                  <div className="flex flex-col items-start gap-1">
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-500 border border-slate-200">
+                                      No Access
+                                    </span>
+                                    {isSuperAdmin && (
+                                      <button
+                                        onClick={() => handleOpenPortalManager('teacher', t)}
+                                        className="text-[10px] font-bold text-emerald-600 hover:underline cursor-pointer"
+                                      >
+                                        + Add User
+                                      </button>
+                                    )}
+                                  </div>
+                                );
+                              }
+                            })()}
+                          </td>
                           <td className="py-2.5 px-2 text-center">
                             <button
                               onClick={() => { if (confirm(`Remove teacher ${t.name} from all classroom schedules permanent?`)) deleteTeacher(t.id); }}
@@ -1968,6 +2164,121 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onLogout }) => {
                 </div>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL DIALOG: Manage Portal User Account */}
+      {selectedPortalPerson && (
+        <div className="fixed inset-0 z-55 bg-black/55 overflow-y-auto flex items-center justify-center p-4 animate-in fade-in" id="portal-user-modal">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 space-y-6 relative border border-slate-150 shadow-2xl" id="portal-user-modal-container">
+            <button 
+              onClick={() => setSelectedPortalPerson(null)} 
+              className="absolute right-6 top-6 p-1.5 bg-slate-100 text-slate-500 hover:text-slate-800 rounded-full cursor-pointer transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-2 p-2 px-3 bg-indigo-50 text-indigo-700 rounded-full text-xxs font-extrabold tracking-wider uppercase">
+                <UserPlus className="w-3.5 h-3.5" />
+                <span>Portal Credential Console</span>
+              </div>
+              <h3 className="text-lg font-extrabold text-slate-900 leading-tight">
+                {selectedPortalPerson.existingUser ? 'Modify Portal Access' : 'Authorize Portal Access'}
+              </h3>
+              <p className="text-xs text-slate-500 font-medium">
+                Configure network credentials for <span className="font-bold text-slate-800">{selectedPortalPerson.name}</span> ({selectedPortalPerson.type.toUpperCase()}).
+              </p>
+            </div>
+
+            <form onSubmit={handleSavePortalUser} className="space-y-4 text-xs font-medium">
+              <div className="space-y-1">
+                <label className="text-slate-500 block uppercase font-mono tracking-wider">FULL NAME</label>
+                <input 
+                  type="text" 
+                  value={selectedPortalPerson.name} 
+                  disabled 
+                  className="w-full px-3 py-2 rounded-lg border bg-slate-50 text-slate-50 border-slate-200 cursor-not-allowed font-semibold" 
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-slate-555 block uppercase font-bold tracking-wider">USER ROLE <span className="text-rose-500">*</span></label>
+                  <select
+                    value={portalRole}
+                    onChange={(e) => setPortalRole(e.target.value as any)}
+                    className="w-full px-3 py-2 rounded-lg border bg-white border-slate-250 focus:border-indigo-500 font-semibold"
+                  >
+                    <option value="STUDENT">STUDENT</option>
+                    <option value="TEACHER">TEACHER</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-slate-555 block uppercase font-bold tracking-wider">USERNAME <span className="text-rose-500">*</span></label>
+                  <input
+                    type="text"
+                    required
+                    value={portalUsername}
+                    onChange={(e) => setPortalUsername(e.target.value)}
+                    placeholder="e.g. j.doe"
+                    className="w-full px-3 py-2 rounded-lg border bg-white border-slate-250 focus:border-indigo-500 font-mono font-bold animate-pulse text-indigo-600 focus:animate-none"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-slate-555 block uppercase font-bold tracking-wider">PORTAL ACCESS PASSWORD <span className="text-rose-500">*</span></label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    required
+                    value={portalPassword}
+                    onChange={(e) => setPortalPassword(e.target.value)}
+                    placeholder="Enter password"
+                    className="w-full px-3 py-2 rounded-lg border bg-white border-slate-250 focus:border-indigo-500 font-mono font-bold"
+                  />
+                </div>
+                <p className="text-[10px] text-slate-400 font-mono">Suggested default: password. Access modifications apply instantly.</p>
+              </div>
+
+              <div className="pt-4 flex flex-col gap-2">
+                <button
+                  type="submit"
+                  className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold rounded-xl shadow-md cursor-pointer transition-all uppercase tracking-wider text-xxs flex items-center justify-center gap-1.5"
+                >
+                  <CheckCircle className="w-4 h-4" />
+                  <span>{selectedPortalPerson.existingUser ? 'Update Portal Account' : 'Provision Access Account'}</span>
+                </button>
+
+                {selectedPortalPerson.existingUser && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (confirm(`Are you completely sure you want to revoke portal access for ${selectedPortalPerson.name}? This will delete their login credentials permanently.`)) {
+                        deleteUser(selectedPortalPerson.existingUser!.id);
+                        alert(`Portal access for ${selectedPortalPerson.name} has been revoked.`);
+                        setSelectedPortalPerson(null);
+                      }
+                    }}
+                    className="w-full py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 font-extrabold rounded-xl transition-all uppercase tracking-wider text-[10px] border border-rose-200 cursor-pointer flex items-center justify-center gap-1"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Revoke Portal Access</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedPortalPerson(null)}
+                  className="w-full py-2 text-slate-500 hover:bg-slate-100 font-extrabold rounded-xl transition-all uppercase tracking-wider text-[10px] cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

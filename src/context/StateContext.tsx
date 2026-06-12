@@ -63,6 +63,8 @@ interface StateContextType {
 
   // Users & Teachers
   addUser: (user: Omit<User, 'id'>) => User;
+  updateUser: (user: User) => void;
+  deleteUser: (id: string) => void;
   addTeacher: (teacher: Omit<Teacher, 'id' | 'userId'>, username: string) => void;
   deleteTeacher: (id: string) => void;
 
@@ -214,6 +216,14 @@ export const StateProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const newUser = { id, ...userData };
     setUsers(prev => [...prev, newUser]);
     return newUser;
+  };
+
+  const updateUser = (updatedConfig: User) => {
+    setUsers(prev => prev.map(u => u.id === updatedConfig.id ? updatedConfig : u));
+  };
+
+  const deleteUser = (id: string) => {
+    setUsers(prev => prev.filter(u => u.id !== id));
   };
 
   // Manage Teachers
@@ -568,6 +578,8 @@ export const StateProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       updateSchool,
       updateAssessmentConfig,
       addUser,
+      updateUser,
+      deleteUser,
       addTeacher,
       deleteTeacher,
       addStudent,
